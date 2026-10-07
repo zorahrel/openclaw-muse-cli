@@ -5,6 +5,9 @@
   "categories": [
     "agent-runtimes"
   ],
+  "providers": [
+    "muse-cli"
+  ],
   "cliBackends": [
     "muse-cli"
   ],

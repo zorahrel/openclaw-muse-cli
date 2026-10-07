@@ -48,3 +48,23 @@ The adapter can transport context and execute tools. These checks do not
 establish reliable autonomous coordination, and increasing effort alone did not
 remove the empty promise. No semantic retry, promise detector or model-specific
 follow-up loop has been added to the adapter.
+
+## Sub-agent checks
+
+Run on 2026-10-07 against isolated OpenClaw state directories on a private port,
+with the plugin loaded from a path (origin `config`), on OpenClaw 2026.9.5 and
+2026.9.8. The parent was a Sonnet agent on `claude-cli`; the child ran Muse
+Spark 1.3 (`muse-spark-1.3`, never the contributor variant). The live gateway
+and its configuration were not touched. These are reported measurements, not
+checks run by `npm test`.
+
+| Check | 2026.9.5 | 2026.9.8 |
+| --- | --- | --- |
+| Previous release: `sessions_spawn` with `model: "muse-cli/muse-spark-1.3"` | Unknown model | Unknown model |
+| Parent turn spawns with the explicit model | Child answer returned; child session `muse-cli/muse-spark-1.3`; Muse session log `model_id` `muse-spark-1.3` | Same |
+| Parent turn spawns without a model (`agents.defaults.subagents.model`) | Same | Same |
+| `openclaw sessions compact` on the parent session | Compacted | Compacted |
+| `openclaw sessions compact` on a Muse session | Refused: the backend owns compaction | Same |
+| Automatic compaction of a Muse session over a 6,000-token budget (set by a test-only `models.providers` entry) | Logs "deferring to backend", turn completes | Same |
+| Provider registration removed | Unknown model again | Same |
+| `modelProvider` removed | Muse compaction fails: "No API key found for provider muse-cli" | Same |

@@ -151,6 +151,9 @@ export type MuseCliBackend = Parameters<OpenClawPluginApi["registerCliBackend"]>
 export function buildMuseCliBackend(prefixOpts: SystemPrefixOptions): MuseCliBackend {
   return {
     id: "muse-cli",
+    // Lega il provider al runtime CLI: senza, la compaction manuale cade nel
+    // riassuntore generico e chiede una API key ("No API key found").
+    modelProvider: "muse-cli",
     liveTest: {
       defaultModelRef: "muse-cli/muse-spark-1.3",
       defaultImageProbe: false,
@@ -193,6 +196,46 @@ export function buildMuseCliBackend(prefixOpts: SystemPrefixOptions): MuseCliBac
       sessionMode: "existing",
       // Il core serializza già la singola sessione; canali diversi non si bloccano.
       serialize: false,
+    },
+  };
+}
+
+// --- Provider ---
+// Il backend CLI da solo non rende il modello "noto" al core: sessions_spawn
+// (e ogni validazione di model-ref) risolve provider/modello dal catalogo, e il
+// catalogo statico del manifest vale solo per i plugin bundled. Qui il modello
+// si dichiara dal runtime del plugin, senza toccare openclaw.json: una voce
+// models.providers obbligherebbe a inventare un baseUrl che nessuno chiama.
+export const MUSE_CLI_PROVIDER_ID = "muse-cli";
+// Solo il modello base: la variante -contributor addestra sui prompt, e i dati
+// Armonia sono sotto NDA. Mai aggiungerla qui.
+export const MUSE_CLI_MODEL_ID = "muse-spark-1.3";
+export const MUSE_CLI_MODEL_REF = `${MUSE_CLI_PROVIDER_ID}/${MUSE_CLI_MODEL_ID}`;
+
+export type MuseCliProvider = Parameters<OpenClawPluginApi["registerProvider"]>[0];
+
+export function buildMuseCliProvider(): MuseCliProvider {
+  return {
+    id: MUSE_CLI_PROVIDER_ID,
+    label: "Muse CLI",
+    // Nessun login da gestire qui: l'accesso è quello della CLI `muse`.
+    auth: [],
+    resolveDynamicModel: (ctx) => {
+      if (ctx.modelId !== MUSE_CLI_MODEL_ID) return undefined;
+      return {
+        id: MUSE_CLI_MODEL_ID,
+        name: "Muse Spark 1.3 (Muse CLI)",
+        provider: MUSE_CLI_PROVIDER_ID,
+        // Come le righe del catalogo statico di claude-cli: api nominale e
+        // baseUrl vuoto, il turno non passa mai da HTTP (lo esegue la CLI).
+        api: "openai-responses",
+        baseUrl: "",
+        reasoning: true,
+        input: ["text", "image"],
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+        contextWindow: 200000,
+        maxTokens: 64000,
+      };
     },
   };
 }

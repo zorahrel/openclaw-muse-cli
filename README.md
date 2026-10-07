@@ -7,7 +7,7 @@ standard CLI-backend SDK. No API-provider configuration is required.
 ## Requirements
 
 - `muse` CLI installed and logged in (tested with Muse Code 1.4.3).
-- OpenClaw 2026.9.5 or newer. Earlier SDK versions are not supported by this release.
+- OpenClaw 2026.9.5 or newer (checked on 2026.9.5 and 2026.9.8). Earlier SDK versions are not supported by this release.
 - A Node.js version supported by OpenClaw: 24.16+ on the 24.x line, or 26.1+.
 
 ## Install
@@ -52,6 +52,20 @@ Pick the model (agent default, entry, or existing session override):
   }
 }
 ```
+
+### Sub-agents
+
+Muse can run the sub-agents of another agent, for example a Sonnet agent that
+delegates volume work. Pass the model on the spawn,
+`sessions_spawn({ task, model: "muse-cli/muse-spark-1.3" })`, or make it the
+sub-agent default:
+
+```json5
+{ agents: { defaults: { subagents: { model: { primary: "muse-cli/muse-spark-1.3" } } } } }
+```
+
+Both need the model allowed (`modelPolicy.allow` above). No `models.providers`
+entry and no API key are involved.
 
 Optional plugin config (`plugins.entries.muse-cli.config`). Role and memory
 files supplement the full OpenClaw system prompt and are read on each turn.
@@ -99,6 +113,14 @@ Use a channel-neutral role: the current channel comes from OpenClaw.
 - Explicit OpenClaw thinking levels map to Muse's `--reasoning-effort` (off→minimal, the lowest level accepted by Meta);
   adaptive/unspecified use Muse's native default.
 - `ownsNativeCompaction:true`: Muse handles its own compaction.
+- The plugin also registers a `muse-cli` provider (manifest `providers`) that resolves
+  `muse-spark-1.3` and nothing else. OpenClaw checks a model ref against its model
+  catalog for `sessions_spawn`, `models list` and allowlists, and a plugin loaded
+  from a path is outside the bundled static catalog, so the backend alone gave
+  "Unknown model". The model has no base URL: turns never go through HTTP.
+- `modelProvider: "muse-cli"` on the backend makes OpenClaw treat that provider as
+  the CLI runtime. Without it, compaction of a Muse session falls to the generic
+  summarizer, which asks for an API key.
 - `promptChars` in the log is pre-transform: it does not measure the prefix.
 
 ## Known limits
@@ -111,8 +133,11 @@ Use a channel-neutral role: the current channel comes from OpenClaw.
   and verify the output. See the [validation record](VALIDATION.md).
 - **Usage always zero**: tokens travel only in the on-disk session log, never
   on `--json` stdout. OpenClaw usage counters therefore do not measure Muse usage.
-- **No `models.providers` entry**: registering one asks for an API key or
-  fails (fatal for compaction). Deliberately absent.
+- **No `models.providers` entry needed**: the plugin declares the model itself.
+  A hand-written entry must invent a `baseUrl` that nothing ever calls.
+- **Manual compaction**: `/compact` and `openclaw sessions compact` on a Muse
+  session answer that the backend owns compaction (`muse exec` has no compact
+  command). Automatic compaction defers to Muse.
 - **Images**: `--image` transport verified at CLI level; full trip from a
   channel attachment untested (the agent CLI cannot attach).
 - **Native resume chains** (`muse` sessions) are the source of truth for

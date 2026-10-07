@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+Muse as a sub-agent model. `sessions_spawn` with `model: "muse-cli/muse-spark-1.3"`,
+or a spawn that relies on `agents.defaults.subagents.model`, was rejected with
+"Unknown model ... no matching models.providers["muse-cli"].models[] entry": OpenClaw
+validates the model ref against its catalog, and the manifest catalog of a plugin
+loaded from a path is ignored.
+
+- Register a `muse-cli` provider that resolves `muse-spark-1.3` only (never
+  `-contributor`) and declare it in the manifest `providers`, so `models list`
+  shows it too. No `models.providers` entry in `openclaw.json`, no API key.
+- Set `modelProvider` on the backend. Manual compaction of a Muse session now
+  answers that the backend owns compaction, instead of failing with
+  "No API key found for provider muse-cli".
+- Checked on OpenClaw 2026.9.5 and 2026.9.8, see [VALIDATION.md](VALIDATION.md).
+
 ## 0.7.0 — 2026-10-07
 
 Muse turns now receive the full OpenClaw system prompt and fresh MCP capture

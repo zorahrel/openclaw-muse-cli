@@ -1,5 +1,5 @@
 import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
-import { buildMuseCliBackend, readPluginConfig } from "./lib.ts";
+import { buildMuseCliBackend, buildMuseCliProvider, readPluginConfig } from "./lib.ts";
 
 export default definePluginEntry({
   id: "muse-cli",
@@ -7,5 +7,6 @@ export default definePluginEntry({
   description: "Run Muse Spark via the local muse CLI subscription",
   register(api) {
     api.registerCliBackend(buildMuseCliBackend(readPluginConfig(api.pluginConfig)));
+    api.registerProvider(buildMuseCliProvider());
   },
 });
