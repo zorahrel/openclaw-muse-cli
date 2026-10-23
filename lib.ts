@@ -38,17 +38,19 @@ export function parseMuseLine(line: string) {
     const callId: unknown = p.call_id;
     if (typeof callId !== "string" || !callId) return null;
     const facts = p.correlation_facts;
-    const name: unknown = facts?.tool_name;
+    // Un bash andato in background (background_running) arriva senza correlation_facts: senza nome il core
+    // chiama name.startsWith su undefined e il run muore (14 sottoagenti in 7 giorni, riprodotto il 23/10).
+    const name: string = typeof facts?.tool_name === "string" && facts.tool_name ? facts.tool_name : "muse_tool";
     const outcome: unknown = facts?.outcome;
     const start = {
       kind: "toolStart" as const,
       toolCallId: callId,
-      ...(typeof name === "string" ? { name } : {}),
+      name,
     };
     const result = {
       kind: "toolResult" as const,
       toolCallId: callId,
-      ...(typeof name === "string" ? { name } : {}),
+      name,
       ...(outcome !== undefined && outcome !== "success" ? { isError: true } : {}),
       ...(typeof p.text === "string" ? { result: p.text } : {}),
     };

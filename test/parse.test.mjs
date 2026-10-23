@@ -80,9 +80,17 @@ const toolError = JSON.stringify({
   payload: { kind: "tool_result", call_id: "call_e", text: "nope", correlation_facts: { outcome: "failed" } },
 });
 assert.deepEqual(parseMuseLine(toolError), [
-  { kind: "toolStart", toolCallId: "call_e" },
-  { kind: "toolResult", toolCallId: "call_e", isError: true, result: "nope" },
+  { kind: "toolStart", toolCallId: "call_e", name: "muse_tool" },
+  { kind: "toolResult", toolCallId: "call_e", name: "muse_tool", isError: true, result: "nope" },
 ]);
+
+// bash in background (background_running): niente correlation_facts. Il nome deve esserci sempre, o il core lancia
+// «Cannot read properties of undefined (reading 'startsWith')» e il sottoagente muore.
+const bgRunning = JSON.stringify({
+  payload_type: "tool.result",
+  payload: { kind: "tool_result", call_id: "call_bg", command_id: "c1", text: "execution_state: background_running" },
+});
+for (const ev of parseMuseLine(bgRunning)) assert.equal(typeof ev.name, "string");
 
 assert.equal(parseMuseLine(JSON.stringify({ payload_type: "tool.result", payload: {} })), null);
 
@@ -92,4 +100,4 @@ const intent = JSON.stringify({
 });
 assert.equal(parseMuseLine(intent), null);
 
-console.log("parse.test.mjs: 15 assertions OK");
+console.log("parse.test.mjs: 17 assertions OK");
