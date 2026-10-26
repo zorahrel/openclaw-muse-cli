@@ -30,6 +30,25 @@ export function parseMuseLine(line: string) {
       ...session,
     };
   }
+  // Intenzione di chiamata tool: arriva quando il task parte (dopo il via
+  // della policy), quindi il tool gira anche se la riga tool.result non
+  // arriva mai (turno troncato o ucciso dopo l'esecuzione, esito in
+  // background). Senza questo avvio il core conta zero chiamate e su un
+  // terminale NO_REPLY fa ripartire il turno su un altro modello,
+  // rieseguendo gli effetti collaterali (doppio WhatsApp il 26/10).
+  // L'id e' lo stesso dell'esito (via il prefisso "tool:"), quindi il core
+  // conta una chiamata sola. Solo l'avvio: l'esito resta di tool.result.
+  if (payloadType === "task.lifecycle.side_effect_intent") {
+    const ev = rec?.payload?.event;
+    const operation: unknown = ev?.operation;
+    const idem: unknown = ev?.idempotency_key;
+    if (typeof operation === "string" && operation.startsWith("tool:") && typeof idem === "string" && idem.startsWith("tool:")) {
+      const name = operation.slice("tool:".length);
+      const toolCallId = idem.slice("tool:".length);
+      if (name && toolCallId) return [{ kind: "toolStart" as const, toolCallId, name }];
+    }
+    return null;
+  }
   // Chiamata tool già eseguita dal backend: una sola riga tool.result porta
   // sia l'avvio sia l'esito (lo stdout non lega call_id al task_id, quindi la
   // coppia condivide il call_id). Esecuzione mai ripetuta dall'host.

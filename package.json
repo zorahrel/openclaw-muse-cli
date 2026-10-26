@@ -29,7 +29,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "prepack": "node scripts/build.mjs",
-    "test": "node scripts/build.mjs && node test/parse.test.mjs && node test/backend-args.test.mjs && node test/provider.test.mjs && node test/execution.test.mjs"
+    "test": "node scripts/build.mjs && node test/parse.test.mjs && node test/no-reply-fallback.test.mjs && node test/backend-args.test.mjs && node test/provider.test.mjs && node test/execution.test.mjs"
   },
   "openclaw": {
     "extensions": [
