@@ -6,10 +6,32 @@ import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
+// Gli hook di ai-memory messi per Muse da terminale non devono girare nei turni
+// di OpenClaw: li cattura il plugin ai-memory del gateway, che sa se la chat è
+// del proprietario o di un gruppo. Copiati qui, salverebbero anche i messaggi
+// di gruppi ed estranei (misurato il 27/10: un DM di un estraneo finito in memoria).
+// Stessa cosa per il server MCP ai-memory: un turno di gruppo potrebbe leggere
+// la memoria privata del proprietario.
+export function dropAiMemoryHooks(settings) {
+  if (settings?.mcpServers && typeof settings.mcpServers === "object") delete settings.mcpServers["ai-memory"];
+  const hooks = settings?.hooks;
+  if (!hooks || typeof hooks !== "object") return settings;
+  const isAiMemory = (h) => typeof h?.command === "string" && /ai-memory\b/.test(h.command) && / hook --event /.test(h.command);
+  for (const event of Object.keys(hooks)) {
+    if (!Array.isArray(hooks[event])) continue;
+    hooks[event] = hooks[event]
+      .map((group) => Array.isArray(group?.hooks) ? { ...group, hooks: group.hooks.filter((h) => !isAiMemory(h)) } : group)
+      .filter((group) => !Array.isArray(group?.hooks) || group.hooks.length > 0);
+    if (hooks[event].length === 0) delete hooks[event];
+  }
+  return settings;
+}
+
 export function stageMuseConfig(realConfigDir) {
   const real = realConfigDir ?? join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "muse");
   const source = join(real, "settings.json");
   const settings = existsSync(source) ? JSON.parse(readFileSync(source, "utf8")) : {};
+  dropAiMemoryHooks(settings);
   const stagedXdg = mkdtempSync(join(tmpdir(), "muse-xdg-"));
   const stagedMuse = join(stagedXdg, "muse");
   mkdirSync(stagedMuse);
