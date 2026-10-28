@@ -94,6 +94,22 @@ export const MUSE_EXEC_BASE_ARGS = [
   "--disable-sandbox",
 ];
 
+// Tool cap di OpenClaw (cliToolAvailability) con nessuno strumento nativo: il
+// preset "empty" toglie tutti i muse.* (misurato 28/10: zero voci muse.* con il
+// preset), i flag spengono il resto. Vale solo per i turni senza strumenti
+// nativi: il divieto di --disable-shell/--disable-write sopra resta per i turni
+// normali. I server MCP dell'utente li toglie execution.mjs, che li riconosce
+// da --preset empty.
+export const MUSE_NO_NATIVE_TOOLS_ARGS = [
+  "--preset",
+  "empty",
+  "--disable-shell",
+  "--disable-write",
+  "--disable-web-tools",
+  "--disable-reminders",
+  "--disable-request-user-input",
+];
+
 // Ruolo e memorie aggiuntive: lette per turno nel prompt di sistema OpenClaw,
 // mai inserite nel messaggio utente né congelate al caricamento del plugin.
 export interface MemoryFileRef {
@@ -180,7 +196,10 @@ export function buildMuseCliBackend(prefixOpts: SystemPrefixOptions): MuseCliBac
       defaultImageProbe: false,
       defaultMcpProbe: true,
     },
-    nativeToolMode: "always-on",
+    // Tool cap esatto come claude-cli: il core ammette il limite degli
+    // strumenti solo se il backend lo applica con gli argomenti di esecuzione.
+    nativeToolMode: "selectable",
+    toolAvailabilityEnforcement: "execution-args",
     // Muse gestisce la propria compaction senza chiedere una API key al core.
     ownsNativeCompaction: true,
     bundleMcp: true,
@@ -193,10 +212,19 @@ export function buildMuseCliBackend(prefixOpts: SystemPrefixOptions): MuseCliBac
       return { env: { XDG_CONFIG_HOME: staged.stagedXdg }, cleanup: staged.cleanup, execute: executeMuse };
     },
     parseJsonlEvent: parseMuseLine,
-    resolveExecutionArgs: (ctx) => ctx.thinkingLevel && ctx.thinkingLevel !== "adaptive"
-      // Meta rifiuta none, anche se compare nell'help della CLI.
-      ? [...ctx.baseArgs, "--reasoning-effort", ctx.thinkingLevel === "off" ? "minimal" : ctx.thinkingLevel]
-      : ctx.baseArgs,
+    resolveExecutionArgs: (ctx) => {
+      const args = ctx.thinkingLevel && ctx.thinkingLevel !== "adaptive"
+        // Meta rifiuta none, anche se compare nell'help della CLI.
+        ? [...ctx.baseArgs, "--reasoning-effort", ctx.thinkingLevel === "off" ? "minimal" : ctx.thinkingLevel]
+        : ctx.baseArgs;
+      // Nessun limite: il turno ha gli strumenti di sempre.
+      if (ctx.toolAvailability === undefined) return args;
+      // Muse non sceglie un sottoinsieme di strumenti nativi: se il turno ne
+      // ammette qualcuno, undefined fa fallire il run (il core lo dice) invece
+      // di darne di più di quelli consentiti.
+      if (ctx.toolAvailability.native.length > 0) return undefined;
+      return [...args, ...MUSE_NO_NATIVE_TOOLS_ARGS];
+    },
     transformSystemPrompt: (ctx) => buildSystemPrefix(readPluginConfig(
       ctx.config?.plugins?.entries?.["muse-cli"]?.config ?? prefixOpts,
     )) + ctx.systemPrompt,

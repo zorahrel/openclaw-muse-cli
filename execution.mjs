@@ -45,11 +45,20 @@ export function stageMuseConfig(realConfigDir) {
   };
 }
 
+// Turno senza strumenti nativi (tool cap con native vuoto, vedi lib.ts): il
+// preset "empty" lo riconosce. Lo stesso turno non deve portarsi dietro i server
+// MCP dell'utente (gateway, exa, context7): per Muse sono strumenti nativi.
+export function isNoNativeToolsRun(args = []) {
+  const i = args.indexOf("--preset");
+  return i >= 0 && args[i + 1] === "empty";
+}
+
 export function prepareMuseSettings(context) {
   if (!context.env.XDG_CONFIG_HOME) throw new Error("Missing per-turn Muse config");
   if (!context.systemPrompt.trim()) throw new Error("Missing OpenClaw system prompt");
   const settingsPath = join(context.env.XDG_CONFIG_HOME, "muse", "settings.json");
   const settings = JSON.parse(readFileSync(settingsPath, "utf8"));
+  if (isNoNativeToolsRun(context.args)) settings.mcpServers = {};
   // Il core ha già creato la capture del tentativo: gli header ora sono quelli
   // definitivi. Nessun proxy, ricerca di temp file o token in argv.
   const mcpPath = context.env.GEMINI_CLI_SYSTEM_SETTINGS_PATH;

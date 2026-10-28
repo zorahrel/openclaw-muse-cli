@@ -16,6 +16,17 @@ loaded from a path is ignored.
   "No API key found for provider muse-cli".
 - Checked on OpenClaw 2026.9.5 and 2026.9.8, see [VALIDATION.md](VALIDATION.md).
 
+Exact tool cap. A cron with `toolsAllow` (for example the nightly reflection,
+`exec`, `read`, `write`) failed with "CLI backend muse-cli cannot enforce this
+run's tool cap", because the backend did not declare exact tool availability.
+
+- Declare `nativeToolMode: "selectable"` and `toolAvailabilityEnforcement:
+  "execution-args"`, as claude-cli does. A run with no native tools gets
+  `--preset empty` and the disable flags, and its user MCP servers are left out
+  of the staged Muse config; only the OpenClaw bridge stays.
+- A run that admits some native tools is refused by the core instead of getting
+  more tools than allowed: Muse cannot pick a subset of its native tools.
+
 ## 0.7.0 — 2026-10-07
 
 Muse turns now receive the full OpenClaw system prompt and fresh MCP capture
