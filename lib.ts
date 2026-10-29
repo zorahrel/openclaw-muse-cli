@@ -179,6 +179,17 @@ export function buildSystemPrefix(opts: SystemPrefixOptions = {}): string {
   return parts.join("\n\n") + `\n\n${opts.separator ?? DEFAULT_SEPARATOR}\n`;
 }
 
+// Gli strumenti di Muse girano nel suo processo, non nell'exec del gateway: senza questo, `tools.exec.pathPrepend`
+// (gli shim che a Mac carico mandano i test sul PC e mettono in fila i pesanti locali) non toccava mai i comandi di
+// un turno Muse. Il 29/10 ffmpeg, vitest e Chromium di due turni Muse giravano insieme sul Mac a carico 159.
+export function execPathPrepend(config: any, basePath = ""): string | undefined {
+  const pre = config?.tools?.exec?.pathPrepend;
+  if (!Array.isArray(pre)) return undefined;
+  const have = basePath.split(":");
+  const dirs = pre.filter((d) => typeof d === "string" && d && !have.includes(d));
+  return dirs.length ? [...dirs, basePath].filter(Boolean).join(":") : undefined;
+}
+
 // --- Descrittore backend ---
 // Unico builder per entry runtime (index.ts, con pluginConfig personale) e
 // setup (setup-api.ts, stessa configurazione): i path senza registry runtime
@@ -209,7 +220,8 @@ export function buildMuseCliBackend(prefixOpts: SystemPrefixOptions): MuseCliBac
       // Anche senza MCP serve una config privata per il prompt dinamico.
       // Un errore di staging deve fallire: mai degradare in silenzio a solo testo.
       const staged = stageMuseConfig();
-      return { env: { XDG_CONFIG_HOME: staged.stagedXdg }, cleanup: staged.cleanup, execute: executeMuse };
+      const path = execPathPrepend(ctx.config, ctx.env?.PATH ?? process.env.PATH ?? "");
+      return { env: { XDG_CONFIG_HOME: staged.stagedXdg, ...(path ? { PATH: path } : {}) }, cleanup: staged.cleanup, execute: executeMuse };
     },
     parseJsonlEvent: parseMuseLine,
     resolveExecutionArgs: (ctx) => {

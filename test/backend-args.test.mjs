@@ -26,5 +26,14 @@ for (const [thinkingLevel, native] of [["low", "low"], ["max", "max"], ["off", "
 }
 const execution = backend.prepareExecution({ workspaceDir: process.cwd(), provider: "muse-cli", modelId: "muse-spark-1.3" });
 assert.equal(typeof execution.execute, "function");
+assert.equal(execution.env.PATH, undefined, "senza pathPrepend il PATH resta quello del gateway");
 await execution.cleanup();
+// I comandi di un turno Muse vedono gli stessi shim dell'exec del gateway (tools.exec.pathPrepend), davanti e una volta sola.
+const shimmed = backend.prepareExecution({
+  workspaceDir: process.cwd(), provider: "muse-cli", modelId: "muse-spark-1.3",
+  config: { tools: { exec: { pathPrepend: ["/shims", "/usr/bin"] } } }, env: { PATH: "/usr/bin:/bin" },
+});
+assert.equal(shimmed.env.PATH, "/shims:/usr/bin:/bin");
+assert.ok(shimmed.env.XDG_CONFIG_HOME, "config privata invariata");
+await shimmed.cleanup();
 console.log("backend-args: ok");
